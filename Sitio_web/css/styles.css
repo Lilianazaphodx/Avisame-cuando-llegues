@@ -150,6 +150,8 @@
    SITIO · componentes (consumen los tokens de arriba; nunca primitivos)
    Bloque añadido por el Agente 3 (Cartógrafo web) para el primer mapa.
    ========================================================================== */
+/* token del mapa añadido en el sitio: red de transporte (naranja sodio con borde tinta, se lee sobre el gris y sobre el calor) */
+:root,[data-modo]{--map-red-transporte:var(--p-sodio)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{background:var(--c-fondo);color:var(--c-texto);font:400 var(--t-cuerpo)/var(--lh-texto) var(--f-sans);-webkit-font-smoothing:antialiased}

@@ -1,6 +1,10 @@
 # Nota de entrega · Agente 3 (Cartógrafo web) → Agente 05 (Frontend / Storytelling)
 _24 nov 2026 · primer mapa: "Oportunidades" · **v2 · 1 dic 2026**_
 
+## Cambios v3 (1 dic 2026)
+- Una sola iconografía para toda la red: líneas en naranja sodio (token del sitio ) con borde tinta y estaciones iguales (desde zoom 11.5). Ya no hay grupo ; el sello "Indios Verdes" va con el grupo .
+- Se quitó la isócrona de 60 min (grupo ). El archivo  se queda para un mapa posterior.
+
 ## Cambios v2 (1 dic 2026, a pedido de la autora)
 - Mapa de calor **continuo** (capa `heatmap` de MapLibre, rampa `--data-seq-1…4`) en lugar de la malla de puntos.
 - **Red de transporte** completa (Metro, Metrobús, Mexibús, Cablebús, Mexicable) en tinta, con estaciones desde zoom 11; la Línea 3 sigue resaltada.
@@ -52,7 +56,7 @@ Evento: `#mapa` dispara `mapa:categoria` (detail = nombre) al cambiar de categor
 Propuesta de una entrada del guion (los campos de mapa son los que entiende `Mapa.escena`):
 ```json
 { "id": "02", "titulo": "Oportunidades",
-  "mapa": { "capas": ["base","etiquetas","transporte","linea3","ecatepec","oportunidades","isocrona60"],
+  "mapa": { "capas": ["limites","transporte","ecatepec","oportunidades"],
             "encuadre": "trayecto", "categoria": "empleo" },
   "grafica": "barras_60min" }
 ```

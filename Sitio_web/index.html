@@ -32,7 +32,7 @@
         <button type="button" data-categoria="salud" aria-pressed="false">Salud</button>
         <button type="button" data-categoria="cultura" aria-pressed="false">Cultura</button>
       </div>
-      <p data-texto="empleo">Mientras más intenso el color, más empleos hay en esa zona. La línea punteada marca hasta dónde se llega en 60 minutos desde Ecatepec. Pasa el mouse para ver nombres y cifras.</p>
+      <p data-texto="empleo">Mientras más intenso el color, más empleos hay en esa zona. Las líneas naranjas son la red de Metro, Metrobús, Mexibús y cables. Pasa el mouse para ver nombres y cifras.</p>
     </div>
 
     <div class="panel grafica">
@@ -61,13 +61,13 @@
 document.addEventListener('DOMContentLoaded', () => {
 /* Conexión provisional de la escena 02 (la reemplazan scrollytelling.js y charts_d3.js) */
 const TEXTOS = {
-  empleo: 'Mientras más intenso el color, más empleos hay en esa zona. La línea punteada marca hasta dónde se llega en 60 minutos desde Ecatepec. Pasa el mouse para ver nombres y cifras.',
+  empleo: 'Mientras más intenso el color, más empleos hay en esa zona. Las líneas naranjas son la red de Metro, Metrobús, Mexibús y cables. Pasa el mouse para ver nombres y cifras.',
   escuelas: 'Escuelas de todos los niveles, públicas y privadas. Mientras más intenso el color, más escuelas hay en esa zona.',
   salud: 'Clínicas, hospitales, consultorios y centros de asistencia social con 6 o más personas trabajando.',
   cultura: 'Museos, teatros, centros culturales, deportivos y otros espacios de recreación con 6 o más personas trabajando.'
 };
 Mapa.iniciar('mapa').then(() => {
-  Mapa.escena({ capas: ['limites', 'transporte', 'linea3', 'ecatepec', 'oportunidades', 'isocrona60'], categoria: 'empleo', encuadre: 'trayecto' });
+  Mapa.escena({ capas: ['limites', 'transporte', 'ecatepec', 'oportunidades'], categoria: 'empleo', encuadre: 'trayecto' });
 });
 document.querySelectorAll('[data-categoria]').forEach((b) => b.addEventListener('click', async () => {
   await Mapa.listo;

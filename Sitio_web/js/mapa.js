@@ -6,12 +6,14 @@
 
    Uso desde otros archivos:
      await Mapa.listo;
-     Mapa.escena({ capas:['limites','transporte','linea3','ecatepec','oportunidades','isocrona60'],
+     Mapa.escena({ capas:['limites','transporte','ecatepec','oportunidades'],
                    encuadre:'trayecto', categoria:'empleo' });
      Mapa.categoria('escuelas');      // empleo | escuelas | salud | cultura
-     Mapa.mostrar('isocrona60'); Mapa.ocultar('isocrona60');
+     Mapa.mostrar('transporte'); Mapa.ocultar('transporte');
      Mapa.encuadre('ecatepec');       // o [[oeste,sur],[este,norte]]
 
+   v3 (2026-12-01): una sola iconografía para toda la red (líneas naranjas,
+   estaciones iguales); sin isócrona de 60 min (irá en otro mapa).
    v2: mapa de calor continuo (capa heatmap) en lugar de puntos; red de
    transporte en tinta; Ecatepec solo con borde; sin agua, áreas verdes ni
    calles; nombres solo al pasar el mouse (o al tocar en el teléfono);
@@ -45,13 +47,11 @@
   // Grupos de capas que se prenden/apagan juntos
   const GRUPOS = {
     limites:       ['limites', 'limites-zona'],
-    transporte:    ['transporte', 'estaciones'],
-    linea3:        ['linea3-borde', 'linea3'],
+    transporte:    ['transporte-borde', 'transporte', 'estaciones'],
     ecatepec:      ['ecatepec-borde'],
-    oportunidades: ['calor', 'calor-zona'],
-    isocrona60:    ['isocrona60']
+    oportunidades: ['calor', 'calor-zona']
   };
-  const GRUPOS_HTML = { ecatepec: [], linea3: [], isocrona60: [] };
+  const GRUPOS_HTML = { ecatepec: [], transporte: [] };
 
   const nf = new Intl.NumberFormat('es-MX');
   let mapa, contenedor, metadatos = {}, categoriaActual = 'empleo', etiqueta;
@@ -66,8 +66,8 @@
   function colores() {
     return {
       fondo: token('--map-fondo'), texto2: token('--c-texto-2'), limite: token('--map-limite'),
-      foco: token('--map-zona-foco'), l3: token('--p-l3'), tinta: token('--p-tinta'), luz: token('--p-luz'),
-      isocrona: token('--c-texto'), seq: [1, 2, 3, 4, 5].map((i) => token('--data-seq-' + i))
+      foco: token('--map-zona-foco'), red: token('--map-red-transporte'), tinta: token('--p-tinta'), luz: token('--p-luz'),
+      seq: [1, 2, 3, 4, 5].map((i) => token('--data-seq-' + i))
     };
   }
 
@@ -98,7 +98,7 @@
   function agregarCapas(datos, C) {
     const sep = metadatos.separacion_m || 520;
     Object.entries({ limites: datos.limites, transporte: datos.transporte, estaciones: datos.estaciones,
-      isocrona: datos.isocrona, malla: datos.malla }).forEach(([id, d]) => mapa.addSource(id, { type: 'geojson', data: d }));
+      malla: datos.malla }).forEach(([id, d]) => mapa.addSource(id, { type: 'geojson', data: d }));
 
     // el radio sigue al terreno: siempre ≈3.5 hexágonos (≈1.8 km), sin importar el zoom
     const radioCalor = ['interpolate', ['exponential', 2], ['zoom'], 9, 3.5 * sep * pxPorM(9), 15, 3.5 * sep * pxPorM(15)];
@@ -121,18 +121,13 @@
         paint: { 'line-color': C.limite, 'line-width': 0.8, 'line-opacity': 0.7, 'line-dasharray': [3, 2] } },
       { id: 'ecatepec-borde', type: 'line', source: 'limites', filter: ['==', ['get', 'entidad'], 'Edomex'],
         paint: { 'line-color': C.foco, 'line-width': 2.5 } },
-      { id: 'isocrona60', type: 'line', source: 'isocrona', layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': C.isocrona, 'line-width': 2, 'line-dasharray': [0.1, 2.2], 'line-opacity': 0.8 } },
-      // red de transporte en tinta: destaca sobre el gris y sobre el calor
-      { id: 'transporte', type: 'line', source: 'transporte', filter: ['==', ['get', 'l3'], 0],
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': C.tinta, 'line-width': lineaAncho(1.2, 2.6), 'line-opacity': 0.85 } },
-      { id: 'linea3-borde', type: 'line', source: 'transporte', filter: ['==', ['get', 'l3'], 1],
-        layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.tinta, 'line-width': lineaAncho(6, 9) } },
-      { id: 'linea3', type: 'line', source: 'transporte', filter: ['==', ['get', 'l3'], 1],
-        layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.l3, 'line-width': lineaAncho(3.5, 6) } },
-      { id: 'estaciones', type: 'circle', source: 'estaciones', minzoom: 11,
-        paint: { 'circle-radius': lineaAncho(2, 4.5), 'circle-color': C.luz, 'circle-stroke-color': C.tinta, 'circle-stroke-width': 1.5 } }
+      // red de transporte: una sola iconografía (todas las líneas en naranja con borde tinta, estaciones iguales)
+      { id: 'transporte-borde', type: 'line', source: 'transporte', layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': C.tinta, 'line-width': lineaAncho(3, 5.5), 'line-opacity': 0.9 } },
+      { id: 'transporte', type: 'line', source: 'transporte', layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': C.red, 'line-width': lineaAncho(1.6, 3.2) } },
+      { id: 'estaciones', type: 'circle', source: 'estaciones', minzoom: 11.5,
+        paint: { 'circle-radius': lineaAncho(2.2, 4.5), 'circle-color': C.luz, 'circle-stroke-color': C.tinta, 'circle-stroke-width': 1.5 } }
     ].forEach((c) => mapa.addLayer(c));
   }
 
@@ -150,21 +145,15 @@
     const eca = datos.lugares.features.find((f) => f.properties.tipo === 'municipio');
     marcador('<div class="sello cinta">Ecatepec</div>', eca.geometry.coordinates, 'center', 'ecatepec');
     const iv = datos.lugares.features.find((f) => f.properties.tipo === 'estacion');
-    marcador('<div class="estacion" aria-hidden="true"></div>', iv.geometry.coordinates, 'center', 'linea3');
-    marcador('<div class="sello l3">Indios Verdes</div>', iv.geometry.coordinates, 'left', 'linea3', [16, 4]);
-    const g = datos.isocrona.features[0].geometry;
-    const anillos = g.type === 'Polygon' ? [g.coordinates[0]] : g.coordinates.map((p) => p[0]);
-    let sur = anillos[0][0];
-    anillos.forEach((a) => a.forEach((p) => { if (p[1] < sur[1]) sur = p; }));
-    marcador('<div class="etq isocrona">60 min →</div>', sur, 'top', 'isocrona60', [0, 6]);
+    marcador('<div class="sello">Indios Verdes</div>', iv.geometry.coordinates, 'left', 'transporte', [10, 4]);
   }
 
   /* ---------- etiqueta al pasar el mouse ---------- */
-  const ORDEN = ['estaciones', 'linea3', 'transporte', 'calor-zona', 'limites-zona'];
+  const ORDEN = ['estaciones', 'transporte', 'calor-zona', 'limites-zona'];
   function textoEtiqueta(f) {
     const p = f.properties, id = f.layer.id;
     if (id === 'estaciones') return `<div class="pop"><h4>${p.nombre}</h4><div class="nota">${p.lineas}</div></div>`;
-    if (id === 'transporte' || id === 'linea3') return `<div class="pop"><h4>${p.sistema} ${p.linea}</h4><div class="nota">${p.nombre}</div></div>`;
+    if (id === 'transporte') return `<div class="pop"><h4>${p.sistema} ${p.linea}</h4><div class="nota">${p.nombre}</div></div>`;
     if (id === 'calor-zona') {
       const c = CATEGORIAS[categoriaActual], zona = (metadatos.zonas || [])[p.z] || '';
       const v = p[c.campo];
@@ -203,11 +192,10 @@
       <div class="cortes"><span>menos</span><span>más</span></div>
       <ul>
         <li><i style="height:0;border-top:2.5px solid ${C.foco}"></i>Ecatepec</li>
-        <li><i style="height:6px;background:${C.l3};outline:1.5px solid ${token('--p-luz')}"></i>Metro Línea 3</li>
-        <li><i style="height:0;border-top:2px solid ${token('--p-luz')}"></i>Metro, Metrobús, Mexibús y cables</li>
-        <li><i style="height:0;border-top:3px dotted ${token('--p-luz')}"></i>60 min desde Ecatepec</li>
+        <li><i style="height:4px;background:${C.red}"></i>Metro, Metrobús, Mexibús y cables</li>
+        <li><i style="width:12px;height:12px;margin:0 7px;border-radius:50%;background:${C.luz};border:2px solid ${C.red}"></i>Estación</li>
       </ul>
-      <div class="fuente">Pasa el mouse (o toca) para ver nombres y cifras. Fuente: INEGI, DENUE 2025 · isócronas en transporte público (GTFS CDMX, combi aproximada) · © OpenStreetMap</div>`;
+      <div class="fuente">Pasa el mouse (o toca) para ver nombres y cifras. Fuente: INEGI, DENUE 2025 · SEMOVI GTFS · © OpenStreetMap</div>`;
   }
 
   /* ---------- API pública ---------- */
@@ -261,7 +249,7 @@
     etiqueta = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '260px', offset: 12, className: 'etiqueta-mouse' });
 
     const archivos = { limites: 'limites.geojson', transporte: 'transporte.geojson', estaciones: 'estaciones.geojson',
-      isocrona: 'isocrona_60min.geojson', malla: 'oportunidades_malla.geojson', lugares: 'lugares.geojson' };
+      malla: 'oportunidades_malla.geojson', lugares: 'lugares.geojson' };
     const datosP = Promise.all(Object.entries(archivos).map(([k, f]) => cargar(f).then((d) => [k, d])))
       .then((pares) => Object.fromEntries(pares));
     const cargado = new Promise((ok) => mapa.on('load', ok));
