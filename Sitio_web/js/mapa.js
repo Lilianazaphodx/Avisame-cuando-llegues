@@ -1,5 +1,5 @@
 /* ==========================================================================
-   mapa.js · Avísame cuando llegues · v2 (2026-12-01)
+   mapa.js · Avísame cuando llegues · v4 (2026-12-02)
    Crea el mapa (MapLibre GL) y sabe prender/apagar capas, cambiar la categoría
    del mapa de calor y moverse a un encuadre. No escucha el scroll: eso lo hace
    scrollytelling.js, que solo llama a Mapa.escena({...}).
@@ -12,6 +12,13 @@
      Mapa.mostrar('transporte'); Mapa.ocultar('transporte');
      Mapa.encuadre('ecatepec');       // o [[oeste,sur],[este,norte]]
 
+   v4 (2026-12-02): segundo mapa, "Tiempo" (escena 03): isócronas de 15 min
+   desde la colonia elegida en el menú (20 colonias más pobladas de Ecatepec),
+   contorno de 60 min, zonas de trabajo/estudio con su tiempo de viaje.
+     Mapa.escena({ capas:['limites','transporte','ecatepec','isocronas','origen','destinos'],
+                   encuadre:'tiempo', origen:'C01' });
+     Mapa.origen('C08');               // cambia la colonia de salida
+     Mapa.colonias                     // las 20 colonias (para llenar el menú)
    v3 (2026-12-01): una sola iconografía para toda la red (líneas naranjas,
    estaciones iguales); sin isócrona de 60 min (irá en otro mapa).
    v2: mapa de calor continuo (capa heatmap) en lugar de puntos; red de
@@ -33,7 +40,8 @@
     zmvm:     [[-99.26, 19.28], [-98.96, 19.66]],
     trayecto: [[-99.21, 19.37], [-98.97, 19.67]],
     ecatepec: [[-99.12, 19.50], [-98.96, 19.67]],
-    centro:   [[-99.21, 19.38], [-99.10, 19.47]]
+    centro:   [[-99.21, 19.38], [-99.10, 19.47]],
+    tiempo:   [[-99.22, 19.30], [-98.95, 19.74]]
   };
 
   // Categorías del mapa de calor → campo en oportunidades_malla.geojson
@@ -49,12 +57,22 @@
     limites:       ['limites', 'limites-zona'],
     transporte:    ['transporte-borde', 'transporte', 'estaciones'],
     ecatepec:      ['ecatepec-borde'],
-    oportunidades: ['calor', 'calor-zona']
+    oportunidades: ['calor', 'calor-zona'],
+    isocronas:     ['iso-relleno', 'iso-borde', 'iso-60'],
+    origen:        ['origen-borde'],
+    destinos:      ['destinos']
   };
-  const GRUPOS_HTML = { ecatepec: [], transporte: [] };
+  const GRUPOS_HTML = { ecatepec: [], transporte: [], origen: [] };
+
+  // Isócronas: bandas de 15 min. Opacidad graduada: lo cercano oscuro, lo lejano tenue ("la ciudad que se encoge")
+  const BANDAS = [15, 30, 45, 60, 75, 90, 105, 120, 135, 150];
+  const opacidadBanda = (t) => 0.82 - (t - 15) / 135 * 0.6;   // 15 min → 0.82 · 150 min → 0.22
+  const textoBanda = (t) => `${t - 15}–${t} min`;
 
   const nf = new Intl.NumberFormat('es-MX');
   let mapa, contenedor, metadatos = {}, categoriaActual = 'empleo', etiqueta;
+  let colonias = [], origenActual = null, origenCargado = null, modoLeyenda = 'calor';
+  const cacheIso = {};
   const visibles = new Set();
 
   /* ---------- tokens del design system ---------- */
@@ -69,6 +87,10 @@
       foco: token('--map-zona-foco'), red: token('--map-red-transporte'), tinta: token('--p-tinta'), luz: token('--p-luz'),
       seq: [1, 2, 3, 4, 5].map((i) => token('--data-seq-' + i))
     };
+  }
+  // color de cada banda: rampa secuencial del design system (modo día), oscuro al centro
+  function colorBanda(C) {
+    return ['interpolate', ['linear'], ['get', 't'], 15, C.seq[4], 45, C.seq[3], 90, C.seq[2], 150, C.seq[1]];
   }
 
   const cargar = (n) => fetch(RUTA + n).then((r) => {
@@ -98,7 +120,8 @@
   function agregarCapas(datos, C) {
     const sep = metadatos.separacion_m || 520;
     Object.entries({ limites: datos.limites, transporte: datos.transporte, estaciones: datos.estaciones,
-      malla: datos.malla }).forEach(([id, d]) => mapa.addSource(id, { type: 'geojson', data: d }));
+      malla: datos.malla, colonias: datos.colonias, destinos: datos.destinos,
+      isocronas: { type: 'FeatureCollection', features: [] } }).forEach(([id, d]) => mapa.addSource(id, { type: 'geojson', data: d }));
 
     // el radio sigue al terreno: siempre ≈3.5 hexágonos (≈1.8 km), sin importar el zoom
     const radioCalor = ['interpolate', ['exponential', 2], ['zoom'], 9, 3.5 * sep * pxPorM(9), 15, 3.5 * sep * pxPorM(15)];
@@ -117,17 +140,32 @@
         } },
       { id: 'calor-zona', type: 'circle', source: 'malla',
         paint: { 'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 9, 0.5 * sep * pxPorM(9), 15, 0.5 * sep * pxPorM(15)], 'circle-opacity': 0 } },
+      // isócronas (debajo de límites, red y etiquetas: el territorio se sigue leyendo)
+      { id: 'iso-relleno', type: 'fill', source: 'isocronas', filter: ['has', 't'],
+        paint: { 'fill-color': colorBanda(C), 'fill-opacity': ['interpolate', ['linear'], ['get', 't'], 15, opacidadBanda(15), 150, opacidadBanda(150)] } },
+      { id: 'iso-borde', type: 'line', source: 'isocronas', filter: ['has', 't'],
+        paint: { 'line-color': C.luz, 'line-width': 0.6, 'line-opacity': 0.55 } },
       { id: 'limites', type: 'line', source: 'limites', filter: ['==', ['get', 'entidad'], 'CDMX'],
         paint: { 'line-color': C.limite, 'line-width': 0.8, 'line-opacity': 0.7, 'line-dasharray': [3, 2] } },
       { id: 'ecatepec-borde', type: 'line', source: 'limites', filter: ['==', ['get', 'entidad'], 'Edomex'],
         paint: { 'line-color': C.foco, 'line-width': 2.5 } },
+      // contorno de 60 min de la colonia elegida (línea punteada tinta) y la colonia de salida
+      { id: 'iso-60', type: 'line', source: 'isocronas', filter: ['has', 'c60'], layout: { 'line-join': 'round' },
+        paint: { 'line-color': C.luz, 'line-width': 2.2, 'line-dasharray': [2, 1.5] } },
+      { id: 'origen-borde', type: 'line', source: 'colonias', filter: ['==', ['get', 'id'], ''],
+        paint: { 'line-color': C.tinta, 'line-width': 3 } },
       // red de transporte: una sola iconografía (todas las líneas en naranja con borde tinta, estaciones iguales)
       { id: 'transporte-borde', type: 'line', source: 'transporte', layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': C.tinta, 'line-width': lineaAncho(3, 5.5), 'line-opacity': 0.9 } },
       { id: 'transporte', type: 'line', source: 'transporte', layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': C.red, 'line-width': lineaAncho(1.6, 3.2) } },
       { id: 'estaciones', type: 'circle', source: 'estaciones', minzoom: 11.5,
-        paint: { 'circle-radius': lineaAncho(2.2, 4.5), 'circle-color': C.luz, 'circle-stroke-color': C.tinta, 'circle-stroke-width': 1.5 } }
+        paint: { 'circle-radius': lineaAncho(2.2, 4.5), 'circle-color': C.luz, 'circle-stroke-color': C.tinta, 'circle-stroke-width': 1.5 } },
+      // centros de trabajo (tinta) y de estudio (claro con borde tinta); nombre y minutos al pasar el mouse
+      { id: 'destinos', type: 'circle', source: 'destinos',
+        paint: { 'circle-radius': lineaAncho(6, 9),
+          'circle-color': ['match', ['get', 'tipo'], 'estudio', C.luz, C.tinta],
+          'circle-stroke-color': ['match', ['get', 'tipo'], 'estudio', C.tinta, C.luz], 'circle-stroke-width': 2.5 } }
     ].forEach((c) => mapa.addLayer(c));
   }
 
@@ -149,7 +187,9 @@
   }
 
   /* ---------- etiqueta al pasar el mouse ---------- */
-  const ORDEN = ['estaciones', 'transporte', 'calor-zona', 'limites-zona'];
+  const ORDEN = ['destinos', 'estaciones', 'transporte', 'calor-zona', 'iso-relleno', 'limites-zona'];
+  const nombreColonia = (id) => (colonias.find((c) => c.id === id) || {}).nombre || '';
+  const minutosTxt = (m) => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
   function textoEtiqueta(f) {
     const p = f.properties, id = f.layer.id;
     if (id === 'estaciones') return `<div class="pop"><h4>${p.nombre}</h4><div class="nota">${p.lineas}</div></div>`;
@@ -163,13 +203,30 @@
         <dl>${categoriaActual !== 'empleo' ? fila('Empleos (aprox.)', p.e) : ''}${fila('Escuelas', p.es)}${fila('Salud', p.sa)}${fila('Cultura y deporte', p.cu)}</dl>
         <div class="nota" style="margin-top:6px">Zona de ≈${metadatos.separacion_m || 520} m</div></div>`;
     }
-    if (id === 'limites-zona') return `<div class="pop"><h4>${p.nombre}</h4></div>`;
+    if (id === 'destinos') {
+      const m = p[origenActual];
+      return `<div class="pop"><h4>${p.nombre}</h4><div class="nota">Centro de ${p.tipo}</div>
+        ${m != null ? `<div class="grande">${minutosTxt(m)}</div><div class="nota">desde ${nombreColonia(origenActual)}</div>` : ''}</div>`;
+    }
+    if (id === 'iso-relleno') {
+      return `<div class="pop"><h4>${f.alcaldia || 'Zona'}</h4><div class="grande">${textoBanda(p.t)}</div>
+        <div class="nota">en transporte público desde ${nombreColonia(origenActual)}</div></div>`;
+    }
+    if (id === 'limites-zona') {
+      const iso = visibles.has('isocronas') ? `<div class="nota">a más de 2 h 30 min desde ${nombreColonia(origenActual)}</div>` : '';
+      return `<div class="pop"><h4>${p.nombre}</h4>${iso}</div>`;
+    }
     return '';
   }
   function alPasar(e) {
     const capas = ORDEN.filter((id) => mapa.getLayer(id) && mapa.getLayoutProperty(id, 'visibility') !== 'none');
-    const f = mapa.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: capas })
-      .sort((a, b) => ORDEN.indexOf(a.layer.id) - ORDEN.indexOf(b.layer.id))[0];
+    const todas = mapa.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: capas })
+      .sort((a, b) => ORDEN.indexOf(a.layer.id) - ORDEN.indexOf(b.layer.id));
+    const f = todas[0];
+    if (f && f.layer.id === 'iso-relleno') {          // la banda dice también en qué alcaldía estás
+      const a = todas.find((x) => x.layer.id === 'limites-zona');
+      f.alcaldia = a && a.properties.nombre;
+    }
     if (!f) { etiqueta.remove(); mapa.getCanvas().style.cursor = ''; return; }
     mapa.getCanvas().style.cursor = 'default';
     etiqueta.setLngLat(e.lngLat).setHTML(textoEtiqueta(f)).addTo(mapa);
@@ -184,6 +241,7 @@
       if (window.matchMedia('(min-width: 768px)').matches) el.open = true;
       contenedor.appendChild(el);
     }
+    if (modoLeyenda === 'isocronas') return leyendaIsocronas(el, C);
     const cat = CATEGORIAS[categoriaActual];
     el.innerHTML = `
       <summary>Leyenda</summary>
@@ -198,11 +256,69 @@
       <div class="fuente">Pasa el mouse (o toca) para ver nombres y cifras. Fuente: INEGI, DENUE 2025 · SEMOVI GTFS · © OpenStreetMap</div>`;
   }
 
+  function leyendaIsocronas(el, C) {
+    const sw = (t) => `<span style="background:${rgba(colorPlano(C, t), opacidadBanda(t))}"></span>`;
+    el.innerHTML = `
+      <summary>Leyenda</summary>
+      <div class="titulo">Tiempo de viaje desde ${nombreColonia(origenActual) || 'la colonia'}</div>
+      <div class="rampa-bandas">${BANDAS.map(sw).join('')}</div>
+      <div class="cortes"><span>0</span><span>1 h</span><span>2 h 30</span></div>
+      <ul>
+        <li><i style="height:0;border-top:2px dashed ${C.luz}"></i>Hasta 60 min</li>
+        <li><i style="height:12px;border:3px solid ${C.tinta};box-shadow:0 0 0 1px ${C.luz};background:${rgba(C.seq[4], 0.8)}"></i>Colonia de salida</li>
+        <li><i style="width:14px;height:14px;margin:0 6px;border-radius:50%;background:${C.tinta};border:2.5px solid ${C.luz}"></i>Centro de trabajo</li>
+        <li><i style="width:14px;height:14px;margin:0 6px;border-radius:50%;background:${C.luz};border:2.5px solid ${C.vapor || '#9AA2AE'}"></i>Centro de estudio</li>
+        <li><i style="height:0;border-top:2.5px solid ${C.foco}"></i>Ecatepec</li>
+      </ul>
+      <div class="fuente">Transporte público y combi, día laborable, salida 6:30–7:30. Tiempos modelados. Pasa el mouse (o toca) para ver nombres y minutos. Fuente: SEMOVI GTFS · INEGI · © OpenStreetMap</div>`;
+  }
+  // el mismo color que pinta MapLibre, para la leyenda
+  function colorPlano(C, t) {
+    const pasos = [[15, C.seq[4]], [45, C.seq[3]], [90, C.seq[2]], [150, C.seq[1]]];
+    const hx = (h) => [0, 2, 4].map((i) => parseInt(h.replace('#', '').slice(i, i + 2), 16));
+    for (let i = 1; i < pasos.length; i++) {
+      if (t <= pasos[i][0]) {
+        const [t0, c0] = pasos[i - 1], [t1, c1] = pasos[i], k = (t - t0) / (t1 - t0);
+        const a = hx(c0), b = hx(c1);
+        return '#' + a.map((v, j) => Math.round(v + (b[j] - v) * k).toString(16).padStart(2, '0')).join('');
+      }
+    }
+    return C.seq[1];
+  }
+
+  /* ---------- origen (colonia de salida) ---------- */
+  function origen(id) {
+    const c = colonias.find((x) => x.id === id);
+    if (!c) return Promise.resolve();
+    origenActual = id;
+    mapa.setFilter('origen-borde', ['==', ['get', 'id'], id]);
+    GRUPOS_HTML.origen.forEach((m) => m.remove());
+    GRUPOS_HTML.origen.length = 0;
+    marcador(`<div class="sello salida">Sale de ${c.nombre}</div>`, c.salida, 'bottom', 'origen', [0, -8]);
+    marcador('<div class="estacion salida"></div>', c.salida, 'center', 'origen');
+    if (!visibles.has('origen')) GRUPOS_HTML.origen.forEach((x) => { x.getElement().style.display = 'none'; });
+    etiqueta && etiqueta.remove();
+    if (modoLeyenda === 'isocronas') leyenda(colores());
+    contenedor.dispatchEvent(new CustomEvent('mapa:origen', { detail: c }));
+    if (!visibles.has('isocronas')) return Promise.resolve(c);   // se baja al prender el grupo
+    return cargarIsocronas(id).then(() => c);
+  }
+  function cargarIsocronas(id) {
+    if (origenCargado === id) return Promise.resolve();
+    const p = cacheIso[id] || (cacheIso[id] = cargar('isocronas/' + id + '.geojson'));
+    return p.then((d) => {
+      if (origenActual !== id) return;                       // el usuario ya eligió otra
+      mapa.getSource('isocronas').setData(d);
+      origenCargado = id;
+    });
+  }
+
   /* ---------- API pública ---------- */
   function fijarVisibilidad(grupo, ver) {
     (GRUPOS[grupo] || []).forEach((id) => mapa.getLayer(id) && mapa.setLayoutProperty(id, 'visibility', ver ? 'visible' : 'none'));
     (GRUPOS_HTML[grupo] || []).forEach((m) => { m.getElement().style.display = ver ? '' : 'none'; });
     ver ? visibles.add(grupo) : visibles.delete(grupo);
+    if (grupo === 'isocronas' && ver && origenActual) cargarIsocronas(origenActual);
   }
   const mostrar = (g) => fijarVisibilidad(g, true);
   const ocultar = (g) => fijarVisibilidad(g, false);
@@ -228,7 +344,12 @@
 
   function escena(cfg) {
     cfg = cfg || {};
-    if (cfg.capas) Object.keys(Object.assign({}, GRUPOS, GRUPOS_HTML)).forEach((g) => fijarVisibilidad(g, cfg.capas.includes(g)));
+    if (cfg.capas) {
+      Object.keys(Object.assign({}, GRUPOS, GRUPOS_HTML)).forEach((g) => fijarVisibilidad(g, cfg.capas.includes(g)));
+      const modo = cfg.capas.includes('isocronas') ? 'isocronas' : 'calor';
+      if (modo !== modoLeyenda) { modoLeyenda = modo; leyenda(colores()); }
+    }
+    if (cfg.origen) origen(cfg.origen);
     if (cfg.categoria) categoria(cfg.categoria);
     if (cfg.encuadre) encuadre(cfg.encuadre);
   }
@@ -249,7 +370,8 @@
     etiqueta = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '260px', offset: 12, className: 'etiqueta-mouse' });
 
     const archivos = { limites: 'limites.geojson', transporte: 'transporte.geojson', estaciones: 'estaciones.geojson',
-      malla: 'oportunidades_malla.geojson', lugares: 'lugares.geojson' };
+      malla: 'oportunidades_malla.geojson', lugares: 'lugares.geojson',
+      colonias: 'colonias_origen.geojson', destinos: 'destinos.geojson' };
     const datosP = Promise.all(Object.entries(archivos).map(([k, f]) => cargar(f).then((d) => [k, d])))
       .then((pares) => Object.fromEntries(pares));
     const cargado = new Promise((ok) => mapa.on('load', ok));
@@ -258,7 +380,10 @@
       metadatos = datos.malla.metadatos || {};
       agregarCapas(datos, C);
       agregarAnclas(datos);
-      Object.keys(GRUPOS).forEach((g) => visibles.add(g));
+      colonias = datos.colonias.features.map((f) => f.properties).sort((a, b) => a.rango_pob - b.rango_pob);
+      ['limites', 'transporte', 'ecatepec', 'oportunidades'].forEach((g) => visibles.add(g));
+      ['isocronas', 'origen', 'destinos'].forEach((g) => GRUPOS[g].forEach((id) => mapa.setLayoutProperty(id, 'visibility', 'none')));
+      origen(colonias[0].id);                          // la más poblada, hasta que se elija otra
       leyenda(C);
       mapa.on('mousemove', alPasar);
       mapa.on('click', alPasar);                       // en el teléfono: tocar muestra la etiqueta
@@ -279,8 +404,10 @@
   window.Mapa = {
     listo, ENCUADRES, CATEGORIAS,
     iniciar: (id) => iniciar(id).then((m) => { resolver(m); return m; }),
-    escena, mostrar, ocultar, categoria, encuadre,
+    escena, mostrar, ocultar, categoria, encuadre, origen,
     get mapa() { return mapa; },
+    get colonias() { return colonias; },
+    get origenActual() { return origenActual; },
     get visibles() { return [...visibles]; }
   };
 })();

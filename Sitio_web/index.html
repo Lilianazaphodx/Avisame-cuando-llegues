@@ -18,7 +18,7 @@
 </header>
 
 <!-- 1 · contenedor del mapa fijo (lo llena js/mapa.js) -->
-<div id="mapa" data-modo="dia" role="region" aria-label="Mapa de oportunidades en la Ciudad de México y Ecatepec"></div>
+<div id="mapa" data-modo="dia" role="region" aria-label="Mapa de la Ciudad de México y Ecatepec"></div>
 
 <!-- 2 · contenedor de las escenas (scrollytelling.js las observa) -->
 <main id="escenas">
@@ -41,13 +41,33 @@
       <div class="barras" id="barras-60"></div>
     </div>
   </section>
+
+  <section class="escena" id="escena-03" data-escena="03">
+    <div class="panel">
+      <div class="kicker">03 · Mapa de tiempo</div>
+      <h1 class="franja"><span>Tiempo</span></h1>
+      <div class="origen">
+        <label for="origen-03">Sale de</label>
+        <select id="origen-03" aria-describedby="texto-03"></select>
+      </div>
+      <p id="texto-03">Cada franja suma 15 minutos de viaje en transporte público, saliendo de 6:30 a 7:30. Mientras más tenue, más lejos. La línea punteada marca hasta dónde se llega en una hora. Los puntos son los principales centros de trabajo y de estudio: pasa el mouse para ver cuánto tardas en llegar.</p>
+      <!-- data point: el valor llega después (campo "dato" en mapas/colonias_origen.geojson, o fijo en DATO_03) -->
+      <div class="dato vacio" id="dato-03" aria-live="polite"><b>—</b><span>Dato pendiente</span></div>
+    </div>
+
+    <div class="panel grafica">
+      <h2 class="subtitulo">A 60 minutos de casa</h2>
+      <div class="nota">% de los empleos de la CDMX y Ecatepec que se alcanzan en transporte público, saliendo de 6:30 a 7:30</div>
+      <div class="barras" id="barras-60-tiempo"></div>
+    </div>
+  </section>
 </main>
 
 <!-- riel inferior: 7 estaciones -->
 <nav class="riel" aria-label="Escenas" style="--avance:16%">
   <a href="#escena-01" class="ok"><b>01 Razones</b></a>
-  <a href="#escena-02" class="act" aria-current="step"><b>02 Oportunidades</b></a>
-  <a href="#escena-03"><b>03 Tiempo</b></a>
+  <a href="#escena-02" class="act" aria-current="step" data-riel="02"><b>02 Oportunidades</b></a>
+  <a href="#escena-03" data-riel="03"><b>03 Tiempo</b></a>
   <a href="#escena-04"><b>04 Noche</b></a>
   <a href="#escena-05"><b>05 Seguridad</b></a>
   <a href="#escena-06"><b>06 No llegaron</b></a>
@@ -66,9 +86,55 @@ const TEXTOS = {
   salud: 'Clínicas, hospitales, consultorios y centros de asistencia social con 6 o más personas trabajando.',
   cultura: 'Museos, teatros, centros culturales, deportivos y otros espacios de recreación con 6 o más personas trabajando.'
 };
+/* Qué muestra el mapa en cada escena (esto vivirá en data/guion_escenas.json) */
+const GUION = {
+  '02': { capas: ['limites', 'transporte', 'ecatepec', 'oportunidades'], categoria: 'empleo', encuadre: 'trayecto' },
+  '03': { capas: ['limites', 'ecatepec', 'isocronas', 'origen', 'destinos'], encuadre: 'tiempo' }
+};
+const AVANCE = { '02': '16%', '03': '33%' };
+let escenaActual = null;
+function entrar(n) {
+  if (n === escenaActual) return;
+  escenaActual = n;
+  Mapa.escena(GUION[n]);
+  document.querySelector('.contador').textContent = n + ' / 07';
+  document.querySelector('.riel').style.setProperty('--avance', AVANCE[n]);
+  document.querySelectorAll('[data-riel]').forEach((a) => {
+    const act = a.dataset.riel === n;
+    a.classList.toggle('act', act);
+    a.classList.toggle('ok', a.dataset.riel < n);
+    act ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current');
+  });
+}
 Mapa.iniciar('mapa').then(() => {
-  Mapa.escena({ capas: ['limites', 'transporte', 'ecatepec', 'oportunidades'], categoria: 'empleo', encuadre: 'trayecto' });
+  // scrollytelling provisional: la escena que cruza la mitad de la pantalla manda en el mapa
+  const obs = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && entrar(e.target.dataset.escena)),
+    { rootMargin: '-50% 0px -50% 0px' });
+  document.querySelectorAll('.escena').forEach((s) => obs.observe(s));
+  if (!escenaActual) entrar(location.hash === '#escena-03' ? '03' : '02');
+
+  // menú de orígenes: las 20 colonias más pobladas de Ecatepec
+  const sel = document.getElementById('origen-03');
+  sel.innerHTML = Mapa.colonias.map((c) =>
+    `<option value="${c.id}">${c.nombre} · ${c.poblacion.toLocaleString('es-MX')} hab.</option>`).join('');
+  sel.value = Mapa.origenActual;
+  sel.addEventListener('change', () => Mapa.origen(sel.value));
+  pintarOrigen(Mapa.colonias.find((c) => c.id === Mapa.origenActual));
 });
+document.getElementById('mapa').addEventListener('mapa:origen', (e) => pintarOrigen(e.detail));
+
+/* data point: vacío por ahora. Para llenarlo: pon un valor en DATO_03 (igual para todas)
+   o el campo "dato" (y "dato_texto") de cada colonia en mapas/colonias_origen.geojson */
+const DATO_03 = { valor: null, texto: '' };
+function pintarOrigen(c) {
+  if (!c) return;
+  const v = c.dato != null ? c.dato : DATO_03.valor;
+  const el = document.getElementById('dato-03');
+  el.classList.toggle('vacio', v == null);
+  el.innerHTML = v == null ? '<b>—</b><span>Dato pendiente</span>'
+    : `<b>${typeof v === 'number' ? v.toLocaleString('es-MX') : v}</b><span>${c.dato_texto || DATO_03.texto}</span>`;
+  barras60('barras-60-tiempo', c.id);
+}
 document.querySelectorAll('[data-categoria]').forEach((b) => b.addEventListener('click', async () => {
   await Mapa.listo;
   document.querySelectorAll('[data-categoria]').forEach((x) => x.setAttribute('aria-pressed', x === b));
@@ -76,17 +142,20 @@ document.querySelectorAll('[data-categoria]').forEach((b) => b.addEventListener(
   document.querySelector('[data-texto]').textContent = TEXTOS[b.dataset.categoria];
 }));
 // gráfica provisional: % de empleos a 60 min desde las colonias de Ecatepec (datos reales del modelo de isócronas)
-fetch('mapas/colonias_origen.geojson').then((r) => r.json()).then((d) => {
-  const c = d.features.map((f) => f.properties).sort((a, b) => b.pct_empleo_60 - a.pct_empleo_60);
-  const med = c[Math.floor(c.length / 2)];
-  const filas = [
-    ['Mejor conectada · ' + c[0].colonia, c[0].pct_empleo_60, ''],
-    ['Colonia típica · ' + med.colonia, med.pct_empleo_60, 'on'],
-    ['Peor conectada · ' + c[c.length - 1].colonia, c[c.length - 1].pct_empleo_60, '']
-  ];
-  document.getElementById('barras-60').innerHTML = filas.map(([t, v, k]) =>
-    `<div class="barra ${k}"><span>${t}</span><b>${v.toLocaleString('es-MX')} %</b><div class="bb"><i style="width:${v}%"></i></div></div>`).join('');
-});
+// (escena 02 la muestra con la colonia típica; escena 03 resalta la colonia elegida en el menú)
+const coloniasP = fetch('mapas/colonias_origen.geojson').then((r) => r.json()).then((d) => d.features.map((f) => f.properties));
+function barras60(id, elegida) {
+  coloniasP.then((todas) => {
+    const c = [...todas].sort((a, b) => b.pct_empleo_60 - a.pct_empleo_60);
+    const med = c[Math.floor(c.length / 2)];
+    const filas = [['Mejor conectada', c[0]], ['Colonia típica', med], ['Peor conectada', c[c.length - 1]]];
+    const sel = elegida || med.id;
+    if (!filas.some(([, x]) => x.id === sel)) filas.splice(1, 0, ['Elegida', c.find((x) => x.id === sel)]);
+    document.getElementById(id).innerHTML = filas.sort((a, b) => b[1].pct_empleo_60 - a[1].pct_empleo_60).map(([t, x]) =>
+      `<div class="barra ${x.id === sel ? 'on' : ''}"><span>${t} · ${x.nombre || x.colonia}</span><b>${x.pct_empleo_60.toLocaleString('es-MX')} %</b><div class="bb"><i style="width:${x.pct_empleo_60}%"></i></div></div>`).join('');
+  });
+}
+barras60('barras-60');
 });
 </script>
 </body>
