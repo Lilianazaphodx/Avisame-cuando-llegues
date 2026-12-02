@@ -1,5 +1,23 @@
 # Nota de entrega · Agente 3 (Cartógrafo web) → Agente 05 (Frontend / Storytelling)
-_24 nov 2026 · primer mapa: "Oportunidades" · **v3 · 1 dic 2026**_
+_24 nov 2026 · primer mapa: "Oportunidades" · v3 · 1 dic 2026 · **segundo mapa: "Tiempo" (escena 03) · 2 dic 2026**_
+
+## Segundo mapa: "Tiempo" (escena 03) · 2 dic 2026
+Isócronas de 15 min (transporte público + combi, día laborable, salida 6:30–7:30) desde la colonia que se elige en un **menú de 20 colonias** (las más pobladas de Ecatepec). Opacidad graduada: lo cercano oscuro, lo lejano tenue. Línea punteada clara = hasta 60 min. Borde tinta = colonia de salida. Puntos tinta = 20 zonas de trabajo/estudio (al pasar el mouse: nombre y minutos desde la colonia elegida). Misma red naranja, Ecatepec solo borde rosa, sin agua/áreas verdes, etiquetas al pasar el mouse.
+
+```js
+Mapa.escena({ capas:['limites','transporte','ecatepec','isocronas','origen','destinos'], encuadre:'tiempo', origen:'C01' });
+Mapa.origen('C08')        // cambia la colonia; dispara 'mapa:origen' en #mapa (detail = propiedades de la colonia)
+Mapa.colonias             // las 20 colonias ordenadas por población (id, nombre, poblacion, pct_empleo_60, dato…)
+Mapa.origenActual
+```
+- Grupos nuevos: `isocronas` (bandas + contorno 60 min), `origen` (borde de la colonia + sello "Sale de …"), `destinos`. Encuadre nuevo: `tiempo`.
+- La leyenda cambia sola: si la escena trae `isocronas`, muestra la de tiempos; si no, la del calor.
+- Las isócronas se bajan **por colonia** (`mapas/isocronas/C01.geojson` … `C20`, ≈100 KB c/u, ≈14 KB comprimido) solo cuando se eligen.
+- `index.html` (provisional) ya trae la escena 03 con el menú (`#origen-03`), el **data point vacío** (`#dato-03`, muestra "—  Dato pendiente") y la gráfica "A 60 minutos de casa" que resalta la colonia elegida. También un scrollytelling provisional con `IntersectionObserver` y el objeto `GUION` que debería pasar a `data/guion_escenas.json`.
+- **Para llenar el data point:** campo `dato` (número o texto) y `dato_texto` de cada colonia en `mapas/colonias_origen.geojson`, o un valor único en `DATO_03` dentro de `index.html`.
+- Capas nuevas: `isocronas/Cxx.geojson` (campos `o` colonia, `t` minuto máximo de la banda; `c60` = contorno de 60 min) y `destinos.geojson` (`nombre`, `tipo`, y los minutos desde cada colonia en `C01`…`C20`). `colonias_origen.geojson` ganó `id`, `nombre` (con acentos), `rango_pob`, `t_min`, `destinos_90min`, `salida` [lon, lat] y `dato`.
+- Regenerar: `herramientas/hacer_capas_isocronas.py <Mapa_de_ISOCRONAS> mapas` (usa la salida del Agente 2; solo acceso "combi", el calibrado con la EOD).
+- Tokens: `--data-seq-2…5` (bandas), `--p-luz` (contorno 60 min), `--p-tinta` (colonia y destinos), más los del primer mapa.
 
 ## Cambios v3 (1 dic 2026)
 - Una sola iconografía para toda la red: líneas en naranja sodio (token del sitio `--map-red-transporte`) con borde tinta y estaciones iguales (desde zoom 11.5). Ya no hay grupo `linea3`; el sello "Indios Verdes" va con el grupo `transporte`.
