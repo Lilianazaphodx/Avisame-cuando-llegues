@@ -161,9 +161,11 @@
         paint: { 'line-color': C.red, 'line-width': lineaAncho(1.6, 3.2) } },
       { id: 'estaciones', type: 'circle', source: 'estaciones', minzoom: 11.5,
         paint: { 'circle-radius': lineaAncho(2.2, 4.5), 'circle-color': C.luz, 'circle-stroke-color': C.tinta, 'circle-stroke-width': 1.5 } },
-      // zonas de trabajo y estudio: rombo tinta; nombre y minutos al pasar el mouse
+      // centros de trabajo (tinta) y de estudio (claro con borde tinta); nombre y minutos al pasar el mouse
       { id: 'destinos', type: 'circle', source: 'destinos',
-        paint: { 'circle-radius': lineaAncho(4.5, 7), 'circle-color': C.tinta, 'circle-stroke-color': C.luz, 'circle-stroke-width': 2 } }
+        paint: { 'circle-radius': lineaAncho(6, 9),
+          'circle-color': ['match', ['get', 'tipo'], 'estudio', C.luz, C.tinta],
+          'circle-stroke-color': ['match', ['get', 'tipo'], 'estudio', C.tinta, C.luz], 'circle-stroke-width': 2.5 } }
     ].forEach((c) => mapa.addLayer(c));
   }
 
@@ -203,7 +205,7 @@
     }
     if (id === 'destinos') {
       const m = p[origenActual];
-      return `<div class="pop"><h4>${p.nombre}</h4><div class="nota">Zona de ${p.tipo}</div>
+      return `<div class="pop"><h4>${p.nombre}</h4><div class="nota">Centro de ${p.tipo}</div>
         ${m != null ? `<div class="grande">${minutosTxt(m)}</div><div class="nota">desde ${nombreColonia(origenActual)}</div>` : ''}</div>`;
     }
     if (id === 'iso-relleno') {
@@ -264,9 +266,9 @@
       <ul>
         <li><i style="height:0;border-top:2px dashed ${C.luz}"></i>Hasta 60 min</li>
         <li><i style="height:12px;border:3px solid ${C.tinta};box-shadow:0 0 0 1px ${C.luz};background:${rgba(C.seq[4], 0.8)}"></i>Colonia de salida</li>
-        <li><i style="width:12px;height:12px;margin:0 7px;border-radius:50%;background:${C.tinta};border:2px solid ${C.luz}"></i>Zona de trabajo o estudio</li>
+        <li><i style="width:14px;height:14px;margin:0 6px;border-radius:50%;background:${C.tinta};border:2.5px solid ${C.luz}"></i>Centro de trabajo</li>
+        <li><i style="width:14px;height:14px;margin:0 6px;border-radius:50%;background:${C.luz};border:2.5px solid ${C.vapor || '#9AA2AE'}"></i>Centro de estudio</li>
         <li><i style="height:0;border-top:2.5px solid ${C.foco}"></i>Ecatepec</li>
-        <li><i style="height:4px;background:${C.red}"></i>Metro, Metrobús, Mexibús y cables</li>
       </ul>
       <div class="fuente">Transporte público y combi, día laborable, salida 6:30–7:30. Tiempos modelados. Pasa el mouse (o toca) para ver nombres y minutos. Fuente: SEMOVI GTFS · INEGI · © OpenStreetMap</div>`;
   }

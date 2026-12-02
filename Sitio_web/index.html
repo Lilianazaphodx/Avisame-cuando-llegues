@@ -50,7 +50,7 @@
         <label for="origen-03">Sale de</label>
         <select id="origen-03" aria-describedby="texto-03"></select>
       </div>
-      <p id="texto-03">Cada franja suma 15 minutos de viaje en transporte público, saliendo de 6:30 a 7:30. Mientras más tenue, más lejos. La línea punteada marca hasta dónde se llega en una hora. Pasa el mouse para ver nombres y minutos.</p>
+      <p id="texto-03">Cada franja suma 15 minutos de viaje en transporte público, saliendo de 6:30 a 7:30. Mientras más tenue, más lejos. La línea punteada marca hasta dónde se llega en una hora. Los puntos son los principales centros de trabajo y de estudio: pasa el mouse para ver cuánto tardas en llegar.</p>
       <!-- data point: el valor llega después (campo "dato" en mapas/colonias_origen.geojson, o fijo en DATO_03) -->
       <div class="dato vacio" id="dato-03" aria-live="polite"><b>—</b><span>Dato pendiente</span></div>
     </div>
@@ -89,7 +89,7 @@ const TEXTOS = {
 /* Qué muestra el mapa en cada escena (esto vivirá en data/guion_escenas.json) */
 const GUION = {
   '02': { capas: ['limites', 'transporte', 'ecatepec', 'oportunidades'], categoria: 'empleo', encuadre: 'trayecto' },
-  '03': { capas: ['limites', 'transporte', 'ecatepec', 'isocronas', 'origen', 'destinos'], encuadre: 'tiempo' }
+  '03': { capas: ['limites', 'ecatepec', 'isocronas', 'origen', 'destinos'], encuadre: 'tiempo' }
 };
 const AVANCE = { '02': '16%', '03': '33%' };
 let escenaActual = null;
