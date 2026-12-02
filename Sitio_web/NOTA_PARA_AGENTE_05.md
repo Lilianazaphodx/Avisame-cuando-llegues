@@ -1,9 +1,9 @@
 # Nota de entrega · Agente 3 (Cartógrafo web) → Agente 05 (Frontend / Storytelling)
-_24 nov 2026 · primer mapa: "Oportunidades" · **v2 · 1 dic 2026**_
+_24 nov 2026 · primer mapa: "Oportunidades" · **v3 · 1 dic 2026**_
 
 ## Cambios v3 (1 dic 2026)
-- Una sola iconografía para toda la red: líneas en naranja sodio (token del sitio ) con borde tinta y estaciones iguales (desde zoom 11.5). Ya no hay grupo ; el sello "Indios Verdes" va con el grupo .
-- Se quitó la isócrona de 60 min (grupo ). El archivo  se queda para un mapa posterior.
+- Una sola iconografía para toda la red: líneas en naranja sodio (token del sitio `--map-red-transporte`) con borde tinta y estaciones iguales (desde zoom 11.5). Ya no hay grupo `linea3`; el sello "Indios Verdes" va con el grupo `transporte`.
+- Se quitó la isócrona de 60 min (grupo `isocrona60`). El archivo `mapas/isocrona_60min.geojson` se queda para un mapa posterior.
 
 ## Cambios v2 (1 dic 2026, a pedido de la autora)
 - Mapa de calor **continuo** (capa `heatmap` de MapLibre, rampa `--data-seq-1…4`) en lugar de la malla de puntos.
@@ -30,7 +30,7 @@ _24 nov 2026 · primer mapa: "Oportunidades" · **v2 · 1 dic 2026**_
 Mapa.iniciar('mapa')            // una vez; devuelve una promesa con el objeto maplibre
 await Mapa.listo                // se resuelve cuando todas las capas están cargadas
 Mapa.escena({ capas:[...], encuadre:'trayecto', categoria:'empleo' })   // lo que llamará scrollytelling.js
-Mapa.mostrar('isocrona60')  /  Mapa.ocultar('isocrona60')
+Mapa.mostrar('transporte')  /  Mapa.ocultar('transporte')
 Mapa.categoria('escuelas')      // empleo | escuelas | salud | cultura (cambia malla, leyenda y popup)
 Mapa.encuadre('ecatepec')       // o [[oeste,sur],[este,norte]]; deja espacio al panel de texto
 Mapa.mapa                       // el mapa MapLibre por si hace falta algo más
@@ -43,11 +43,9 @@ Evento: `#mapa` dispara `mapa:categoria` (detail = nombre) al cambiar de categor
 | Grupo | Qué prende |
 |---|---|
 | `limites` | límites de alcaldías (punteado) + zonas invisibles para mostrar el nombre al pasar el mouse |
-| `transporte` | red de Metro, Metrobús, Mexibús y cables (tinta) + estaciones (zoom ≥ 11) |
-| `linea3` | Metro Línea 3 resaltada + estación y sello "Indios Verdes" |
+| `transporte` | red de Metro, Metrobús, Mexibús y cables (naranja con borde tinta) + estaciones (zoom ≥ 11.5) + sello "Indios Verdes" |
 | `ecatepec` | borde rosa de Ecatepec + sello "Ecatepec" |
 | `oportunidades` | mapa de calor de la categoría activa + zona invisible para la etiqueta con cifras |
-| `isocrona60` | línea punteada de 60 min desde Ecatepec + rótulo "60 min →" |
 
 ### Encuadres con nombre
 `zmvm` (CDMX + Ecatepec) · `trayecto` (Centro ↔ Ecatepec, el de la escena 02) · `ecatepec` · `centro`.
@@ -79,7 +77,7 @@ Cifras clave (reales, del modelo del Agente 2): con 60 min de viaje, la colonia 
 
 ## Tokens del design system que usa el mapa
 Se leen en vivo con `getComputedStyle` desde `#mapa` (que lleva `data-modo="dia"`), así que si cambian en `styles.css` el mapa cambia solo:
-`--map-fondo`, `--map-limite`, `--map-zona-foco` (borde de Ecatepec), `--c-texto` (isócrona), `--data-seq-1…4` (rampa del calor), `--p-tinta` (red de transporte), `--p-l3` (Línea 3), `--p-luz`, `--p-vapor` (leyenda y etiquetas oscuras), `--sello-*`, `--cinta`, `--riel-*`, `--grano-opacidad`.
+`--map-fondo`, `--map-limite`, `--map-zona-foco` (borde de Ecatepec), `--data-seq-1…4` (rampa del calor), `--map-red-transporte` (red; definido en el bloque del sitio = `--p-sodio`), `--p-tinta` (borde de la red), `--p-luz`, `--p-vapor` (leyenda y etiquetas oscuras), `--sello-*`, `--cinta`, `--riel-*`, `--grano-opacidad`.
 
 ## Decisiones y pendientes
 - Rampa del calor monótona en luminosidad (se lee también sin color). El tono más oscuro se dejó fuera para que la red de transporte se lea encima.
