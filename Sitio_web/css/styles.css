@@ -195,15 +195,10 @@ body{background:var(--c-fondo);color:var(--c-texto);font:400 var(--t-cuerpo)/var
 /* etiquetas del mapa (marcadores HTML: Plex Mono con halo del fondo para que se lean sobre los puntos) */
 .etq{font:500 var(--t-etiqueta)/1.15 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--map-etiqueta-fuerte);white-space:nowrap;pointer-events:none;
   text-shadow:0 0 2px var(--map-halo),0 0 2px var(--map-halo),0 0 3px var(--map-halo),1px 1px 0 var(--map-halo),-1px -1px 0 var(--map-halo),1px -1px 0 var(--map-halo),-1px 1px 0 var(--map-halo)}
-.etq.alcaldia{color:var(--c-texto-2);font-weight:500;text-align:center;line-height:1.25}
-.etq.destino{font-size:10px;letter-spacing:.06em;text-transform:none;display:none}
-.etq.destino::before{content:"";display:inline-block;width:6px;height:6px;border:1.5px solid var(--map-etiqueta-fuerte);background:var(--map-halo);border-radius:50%;margin-right:5px;vertical-align:0}
-.mapa-cerca .etq.destino{display:block}
 .etq.isocrona{font-weight:500;color:var(--c-texto)}
 .sello{display:inline-block;font:500 var(--t-etiqueta)/1 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;background:var(--sello-fondo);color:var(--sello-texto);padding:6px 9px;transform:rotate(-3deg);position:relative;white-space:nowrap;pointer-events:none}
 .sello.cinta::before{content:"";position:absolute;width:44px;height:16px;background:var(--cinta);left:-14px;top:-10px;transform:rotate(-18deg)}
 .sello.l3{background:var(--p-l3);color:var(--p-tinta);border:1.5px solid var(--p-tinta);transform:rotate(-2deg)}
-.sello.claro{background:var(--p-luz);color:var(--p-tinta);border:1.5px solid var(--p-tinta);transform:rotate(-2deg)}
 .estacion{width:20px;height:20px;border-radius:50%;background:var(--p-luz);border:4px solid var(--p-tinta);pointer-events:none}
 
 /* leyenda (la construye mapa.js) */
@@ -214,8 +209,7 @@ body{background:var(--c-fondo);color:var(--c-texto);font:400 var(--t-cuerpo)/var
 .leyenda summary::after{content:" +";color:var(--p-vapor)}
 .leyenda[open] summary::after{content:" –"}
 .leyenda .titulo{margin:var(--e-3) 0 var(--e-2);color:var(--p-luz)}
-.leyenda .rampa-pts{display:flex;align-items:flex-end;justify-content:space-between;gap:4px;height:30px}
-.leyenda .rampa-pts i{border-radius:50%;display:block}
+.leyenda .rampa-calor{height:12px;border-radius:2px}
 .leyenda .cortes{display:flex;justify-content:space-between;color:var(--p-vapor);margin-top:4px}
 .leyenda ul{list-style:none;display:grid;gap:6px;margin-top:var(--e-3);padding-top:var(--e-3);border-top:1px solid var(--p-rejilla)}
 .leyenda li{display:flex;gap:10px;align-items:center}
@@ -224,6 +218,7 @@ body{background:var(--c-fondo);color:var(--c-texto);font:400 var(--t-cuerpo)/var
 .aviso{display:inline-block;margin-top:var(--e-2);font:500 10px/1.3 var(--f-mono);letter-spacing:.08em;color:var(--p-tinta);background:var(--p-neon);padding:2px 6px;text-transform:uppercase}
 
 /* ventana emergente */
+.etiqueta-mouse{pointer-events:none}
 .maplibregl-popup-content{background:var(--p-tinta);color:var(--p-luz);border-radius:4px;padding:var(--e-3) var(--e-4);font:400 var(--t-etiqueta)/1.5 var(--f-mono);box-shadow:0 4px 16px rgb(0 0 0 / .3)}
 .maplibregl-popup-tip{border-top-color:var(--p-tinta)!important;border-bottom-color:var(--p-tinta)!important}
 .maplibregl-popup-close-button{color:var(--p-vapor);font-size:16px;padding:2px 6px}
@@ -253,8 +248,7 @@ body{background:var(--c-fondo);color:var(--c-texto);font:400 var(--t-cuerpo)/var
   .franja{font-size:var(--t-subtitulo)}
   .pestanas{gap:6px;margin-top:var(--e-3)}
   .pestanas button{padding:8px 8px;font-size:11px;letter-spacing:.04em}
-  .sello.claro{display:none}
-  .panel.grafica{display:none}
+    .panel.grafica{display:none}
   .leyenda{bottom:calc(var(--e-8) + var(--e-2))}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}

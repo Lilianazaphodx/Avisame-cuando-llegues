@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Avísame cuando llegues</title>
+<link rel="preconnect" href="https://unpkg.com">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -31,7 +32,7 @@
         <button type="button" data-categoria="salud" aria-pressed="false">Salud</button>
         <button type="button" data-categoria="cultura" aria-pressed="false">Cultura</button>
       </div>
-      <p data-texto="empleo">Cada punto resume el trabajo en un hexágono de medio kilómetro: mientras más grande y oscuro, más empleos hay ahí. La línea punteada marca hasta dónde se llega en 60 minutos desde Ecatepec.</p>
+      <p data-texto="empleo">Mientras más intenso el color, más empleos hay en esa zona. La línea punteada marca hasta dónde se llega en 60 minutos desde Ecatepec. Pasa el mouse para ver nombres y cifras.</p>
     </div>
 
     <div class="panel grafica">
@@ -53,19 +54,20 @@
   <a href="#escena-07"><b>07 Llegué</b></a>
 </nav>
 
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="js/mapa.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
+<script src="js/mapa.js" defer></script>
 <!-- cuando existan: <script src="js/scrollytelling.js"></script> <script src="js/charts_d3.js"></script> -->
 <script>
+document.addEventListener('DOMContentLoaded', () => {
 /* Conexión provisional de la escena 02 (la reemplazan scrollytelling.js y charts_d3.js) */
 const TEXTOS = {
-  empleo: 'Cada punto resume el trabajo en un hexágono de medio kilómetro: mientras más grande y oscuro, más empleos hay ahí. La línea punteada marca hasta dónde se llega en 60 minutos desde Ecatepec.',
-  escuelas: 'Escuelas de todos los niveles, públicas y privadas. Mientras más grande y oscuro el punto, más escuelas hay en ese hexágono.',
+  empleo: 'Mientras más intenso el color, más empleos hay en esa zona. La línea punteada marca hasta dónde se llega en 60 minutos desde Ecatepec. Pasa el mouse para ver nombres y cifras.',
+  escuelas: 'Escuelas de todos los niveles, públicas y privadas. Mientras más intenso el color, más escuelas hay en esa zona.',
   salud: 'Clínicas, hospitales, consultorios y centros de asistencia social con 6 o más personas trabajando.',
   cultura: 'Museos, teatros, centros culturales, deportivos y otros espacios de recreación con 6 o más personas trabajando.'
 };
 Mapa.iniciar('mapa').then(() => {
-  Mapa.escena({ capas: ['base', 'transporte', 'linea3', 'ecatepec', 'oportunidades', 'isocrona60', 'etiquetas'], categoria: 'empleo', encuadre: 'trayecto' });
+  Mapa.escena({ capas: ['limites', 'transporte', 'linea3', 'ecatepec', 'oportunidades', 'isocrona60'], categoria: 'empleo', encuadre: 'trayecto' });
 });
 document.querySelectorAll('[data-categoria]').forEach((b) => b.addEventListener('click', async () => {
   await Mapa.listo;
@@ -84,6 +86,7 @@ fetch('mapas/colonias_origen.geojson').then((r) => r.json()).then((d) => {
   ];
   document.getElementById('barras-60').innerHTML = filas.map(([t, v, k]) =>
     `<div class="barra ${k}"><span>${t}</span><b>${v.toLocaleString('es-MX')} %</b><div class="bb"><i style="width:${v}%"></i></div></div>`).join('');
+});
 });
 </script>
 </body>
